@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Annotation Activity Console
 
-## Getting Started
+An internal console for tracking annotation task status, assignments, and
+live activity, built as a frontend take-home assignment. See
+[`DECISIONS.md`](./DECISIONS.md) for the reasoning behind everything below.
 
-First, run the development server:
+## Requirements
+
+- Node.js 18+ (tested on Node 22)
+
+## Running it
+
+Two servers are needed: the mock backend and the Next.js app.
+
+**1. Start the mock server** (REST + WebSocket + SSE streaming, serves on
+`http://localhost:4000`):
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cd mock-server
+npm install
+npm run mock
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+**2. In a separate terminal, start the app** (from the repo root):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm install
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Open [http://localhost:3000](http://localhost:3000). The app expects the
+mock server at `http://localhost:4000` / `ws://localhost:4000/ws` by
+default; override with `NEXT_PUBLIC_API_BASE_URL` / `NEXT_PUBLIC_WS_URL`
+env vars if you run the mock elsewhere.
 
-## Learn More
+## Tests
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm test
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Runs the Jest + React Testing Library suite (normalizer unit tests, a
+selector suite, an RTL filtering-interaction test, and a regression test for
+the Part 2 bug fixes).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## What's here
 
-## Deploy on Vercel
+- `src/` — the Next.js App Router app (feature-based architecture; see
+  `src/features/tasks` for the domain logic and `src/store` for the Redux
+  setup).
+- `mock-server/` — the provided mock backend, unmodified.
+- `buggy/TaskTicker.tsx` — Part 2 bug-hunt file, fixed; see `DECISIONS.md`
+  for a bug-by-bug explanation.
+- `tests/` — normalizer, selector, and RTL component tests.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Things worth knowing
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- The mock's `/api/tasks` endpoint ignores its `type`/`status` query
+  params (see appendix comment "server-side paginate only" in
+  `mock-server/server.js`), so type/status/search filtering happens
+  client-side over whatever pages have been loaded so far. A "Load more"
+  button fetches additional server pages on demand; see `DECISIONS.md` for
+  why this two-layer pagination was the deliberate choice.
+- The AI summary panel streams markdown incrementally as it arrives and
+  sanitizes it before rendering. The mock deliberately includes a raw
+  `<script>` tag and an `<img onerror=...>` payload — neither executes;
+  see `DECISIONS.md` for exactly where and how that's guaranteed safe.
+- On reload, the last loaded task list is shown immediately from an
+  IndexedDB cache (via `localforage`) while the app revalidates against the
+  server in the background; a banner makes it clear when you're looking at
+  cached vs. fresh data.
